@@ -3,15 +3,27 @@ import http from 'node:http';
 import path from 'node:path';
 import express from 'express';
 import { createExpressApp } from './server/app.ts';
-import { serverEnv } from './server/config/env.ts';
+import { serverEnv, validateServerEnv } from './server/config/env.ts';
 import { setShuttingDown } from './server/controllers/healthController.ts';
+import { errorHandler } from './server/middleware/errorHandler.ts';
 import { cacheService } from './server/services/cacheService.ts';
 import { logger } from './server/services/logger.ts';
 import { wsHub } from './server/services/wsHub.ts';
 
 async function bootstrap(): Promise<void> {
-  const app = createExpressApp();
+  const envCheck = validateServerEnv();
+  for (const warning of envCheck.warnings) {
+    logger.warn('Server environment warning', { warning });
+  }
+  if (envCheck.errors.length > 0) {
+    throw new Error(`Invalid server configuration:\n- ${envCheck.errors.join('\n- ')}`);
+  }
+
+  const app = createExpressApp({ attachErrorHandler: false });
   const server = http.createServer(app);
+  // Align Node HTTP keep-alive above standard reverse-proxy idle timeouts (Render / Cloud LB)
+  server.keepAliveTimeout = 65_000;
+  server.headersTimeout = 66_000;
 
   // Attach authenticated real-time WebSocket hub on /ws
   wsHub.attach(server);
@@ -28,19 +40,41 @@ async function bootstrap(): Promise<void> {
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir, { maxAge: '1h' }));
-      app.get('*', (_req, res) => {
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
+    const distDir = path.resolve(import.meta.dirname, 'dist');
+    const indexHtmlPath = path.join(distDir, 'index.html');
+    if (!fs.existsSync(indexHtmlPath)) {
+      throw new Error(
+        `Frontend production build missing at ${indexHtmlPath}. Run "npm run build" before starting in production.`
+      );
     }
+
+    const assetsDir = path.join(distDir, 'assets');
+    if (fs.existsSync(assetsDir)) {
+      app.use('/assets', express.static(assetsDir, { maxAge: '1y', immutable: true }));
+    }
+    app.use(express.static(distDir, { index: false, maxAge: '1h' }));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api') || req.path === '/ws') {
+        next();
+        return;
+      }
+      if (req.path.startsWith('/assets/') || req.path.startsWith('/src/assets/')) {
+        res.status(404).end();
+        return;
+      }
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.sendFile(indexHtmlPath);
+    });
   }
+
+  app.use(errorHandler);
 
   server.listen(serverEnv.port, '0.0.0.0', () => {
     logger.info('ms.busy server listening', {
       port: serverEnv.port,
+      host: '0.0.0.0',
       env: serverEnv.nodeEnv,
+      firebaseProjectId: serverEnv.firebaseProjectId,
     });
   });
 

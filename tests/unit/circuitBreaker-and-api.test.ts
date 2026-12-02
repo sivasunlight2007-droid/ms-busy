@@ -194,4 +194,63 @@ describe('Circuit Breaker & Backend REST API', () => {
     expect(val).toBe('ok');
     expect(count).toBe(3);
   });
+
+  it('validates default server environment cleanly for Render production boot', async () => {
+    const { validateServerEnv } = await import('../../server/config/env.ts');
+    const result = validateServerEnv();
+    expect(result.errors).toEqual([]);
+  });
+
+  it('allows same-origin and proxied Render Origin headers on API & static paths while rejecting cross-origin API calls', async () => {
+    const sameOriginRes = await fetch(`${baseUrl}/api/v1/users/me`, {
+      headers: {
+        Authorization: 'Bearer valid-test-token',
+        Origin: baseUrl,
+      },
+    });
+    expect(sameOriginRes.status).toBe(200);
+    expect(sameOriginRes.headers.get('access-control-allow-origin')).toBe(baseUrl);
+
+    const proxiedRes = await new Promise<{
+      status: number;
+      acao: string | undefined;
+    }>((resolve, reject) => {
+      const url = new URL(`${baseUrl}/api/v1/users/me`);
+      const req = http.request(
+        {
+          hostname: url.hostname,
+          port: url.port,
+          path: url.pathname,
+          method: 'GET',
+          headers: {
+            Authorization: 'Bearer valid-test-token',
+            Host: 'ms-busy.onrender.com',
+            'X-Forwarded-Proto': 'https',
+            Origin: 'https://ms-busy.onrender.com',
+          },
+        },
+        (res) => {
+          res.resume();
+          res.on('end', () => {
+            resolve({
+              status: res.statusCode ?? 0,
+              acao: res.headers['access-control-allow-origin'] as string | undefined,
+            });
+          });
+        }
+      );
+      req.on('error', reject);
+      req.end();
+    });
+    expect(proxiedRes.status).toBe(200);
+    expect(proxiedRes.acao).toBe('https://ms-busy.onrender.com');
+
+    const evilApiRes = await fetch(`${baseUrl}/api/v1/users/me`, {
+      headers: {
+        Authorization: 'Bearer valid-test-token',
+        Origin: 'https://evil-attacker.example.com',
+      },
+    });
+    expect(evilApiRes.status).toBe(403);
+  });
 });
