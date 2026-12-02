@@ -1,0 +1,34 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: msbusy-backend-sa
+  namespace: msbusy
+  annotations:
+    iam.gke.io/gcp-service-account: msbusy-backend@PROJECT_ID.iam.gserviceaccount.com
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: msbusy-config
+  namespace: msbusy
+data:
+  NODE_ENV: "production"
+  PORT: "3000"
+  APP_URL: "https://app.msbusy.example.com"
+  REDIS_URL: "redis://msbusy-redis.msbusy.svc.cluster.local:6379"
+  CORS_ALLOWED_ORIGINS: "https://app.msbusy.example.com"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: msbusy-secrets
+  namespace: msbusy
+type: Opaque
+stringData:
+  # Populate via External Secrets / Secret Manager CSI Driver; never commit real credentials
+  LIVEKIT_URL: "wss://replace-with-livekit-host"
+  LIVEKIT_API_KEY: "replace-with-livekit-api-key"
+  LIVEKIT_API_SECRET: "replace-with-livekit-api-secret"
+  TURN_URL: ""
+  TURN_USERNAME: ""
+  TURN_CREDENTIAL: ""

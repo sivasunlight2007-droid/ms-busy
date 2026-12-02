@@ -1,0 +1,6 @@
+{
+  "name": "ms.busy",
+  "description": "Real-time messaging, media sharing, and voice/video calling workspace with Firebase, LiveKit, and Node.js.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,190 @@
+swagger: "2.0"
+info:
+  title: ms.busy API Gateway
+  description: Production API Gateway routing for ms.busy REST v1 endpoints
+  version: "1.0.0"
+schemes:
+  - https
+produces:
+  - application/json
+securityDefinitions:
+  firebase:
+    authorizationUrl: ""
+    flow: "implicit"
+    type: "oauth2"
+    x-google-issuer: "https://securetoken.google.com/${FIREBASE_PROJECT_ID}"
+    x-google-jwks_uri: "https://www.googleapis.com/service_accounts/v1/metadata/x509/securetoken@system.gserviceaccount.com"
+    x-google-audiences: "${FIREBASE_PROJECT_ID}"
+x-google-management:
+  metrics:
+    - name: read-requests
+      displayName: Read Requests
+      valueType: INT64
+      metricKind: DELTA
+    - name: call-token-requests
+      displayName: Call Token Requests
+      valueType: INT64
+      metricKind: DELTA
+  quota:
+    limits:
+      - name: read-limit
+        metric: read-requests
+        unit: "1/min/{project}"
+        values:
+          STANDARD: 1200
+      - name: call-token-limit
+        metric: call-token-requests
+        unit: "1/min/{project}"
+        values:
+          STANDARD: 300
+paths:
+  /api/v1/health:
+    get:
+      summary: Public health check
+      operationId: getHealth
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      responses:
+        "200":
+          description: Healthy
+  /api/v1/ready:
+    get:
+      summary: Public readiness check
+      operationId: getReady
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      responses:
+        "200":
+          description: Ready
+  /api/v1/users/me:
+    get:
+      summary: Get user session limits
+      operationId: getUserMe
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      x-google-quota:
+        metricCosts:
+          read-requests: 1
+      responses:
+        "200":
+          description: OK
+  /api/v1/users/me/cache-invalidate:
+    post:
+      summary: Invalidate user session cache
+      operationId: postUserCacheInvalidate
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      responses:
+        "200":
+          description: Cache invalidated
+  /api/v1/chats/config:
+    get:
+      summary: Get chat schema limits and configuration
+      operationId: getChatConfig
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      x-google-quota:
+        metricCosts:
+          read-requests: 1
+      responses:
+        "200":
+          description: OK
+  /api/v1/messages/validate:
+    post:
+      summary: Validate message payload against schema limits
+      operationId: postMessageValidate
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      responses:
+        "200":
+          description: Validated
+  /api/v1/groups/policies:
+    get:
+      summary: Get group chat policies
+      operationId: getGroupPolicies
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      x-google-quota:
+        metricCosts:
+          read-requests: 1
+      responses:
+        "200":
+          description: OK
+  /api/v1/groups/validate:
+    post:
+      summary: Validate group payload against schema limits
+      operationId: postGroupValidate
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      responses:
+        "200":
+          description: Validated
+  /api/v1/calls/status:
+    get:
+      summary: Get LiveKit calling configuration status
+      operationId: getCallStatus
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      x-google-quota:
+        metricCosts:
+          read-requests: 1
+      responses:
+        "200":
+          description: Status returned
+  /api/v1/calls/token:
+    post:
+      summary: Mint LiveKit / WebRTC call token
+      operationId: postCallToken
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      x-google-quota:
+        metricCosts:
+          call-token-requests: 1
+      responses:
+        "200":
+          description: Token response
+        "503":
+          description: Calling disabled until LiveKit is configured
+  /api/v1/calls/ice-servers:
+    get:
+      summary: List configured STUN/TURN ICE servers
+      operationId: getCallIceServers
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      responses:
+        "200":
+          description: ICE servers list
+        "503":
+          description: Calling disabled until LiveKit is configured
+  /api/v1/notifications/schema:
+    get:
+      summary: Get notification schema metadata
+      operationId: getNotificationSchema
+      security:
+        - firebase: []
+      x-google-backend:
+        address: https://api.msbusy.example.com
+      x-google-quota:
+        metricCosts:
+          read-requests: 1
+      responses:
+        "200":
+          description: OK

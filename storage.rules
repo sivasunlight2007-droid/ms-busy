@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidFileSize(maxBytes) {
+      return request.resource.size > 0 && request.resource.size <= maxBytes;
+    }
+
+    function isAllowedChatMedia() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|gif)')
+        || request.resource.contentType.matches('video/(mp4|webm|quicktime)')
+        || request.resource.contentType.matches('audio/(mpeg|mp4|ogg|webm|wav)')
+        || request.resource.contentType in [
+          'application/pdf',
+          'text/plain',
+          'application/zip',
+          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        ];
+    }
+
+    // User profile avatars: 5 MB max, images only, owner-writable
+    match /avatars/{userId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == userId
+        && isValidFileSize(5 * 1024 * 1024)
+        && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+    }
+
+    // Chat media attachments: 25 MB max, strict MIME allowlist, uploader-tagged
+    match /chats/{chatId}/{uploaderId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == uploaderId
+        && isValidFileSize(25 * 1024 * 1024)
+        && isAllowedChatMedia();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly discoverable user profile without PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "handle": { "type": "string", "minLength": 2, "maxLength": 32, "pattern": "^[a-z0-9_\\-]+$" },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 1024 },
+        "bio": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "statusText": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "presenceState": { "type": "string", "enum": ["online", "away", "busy", "offline"] },
+        "discoverable": { "type": "boolean" },
+        "lastSeenAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "handle", "avatarUrl", "bio", "statusText", "presenceState", "discoverable", "lastSeenAt", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user account data and settings (PII isolated)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 254 },
+        "readReceiptsEnabled": { "type": "boolean" },
+        "typingIndicatorsEnabled": { "type": "boolean" },
+        "desktopNotificationsEnabled": { "type": "boolean" },
+        "soundEnabled": { "type": "boolean" },
+        "blockedUserIds": { "type": "array", "description": "Bounded <= 100 UIDs" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "readReceiptsEnabled", "typingIndicatorsEnabled", "desktopNotificationsEnabled", "soundEnabled", "blockedUserIds", "createdAt", "updatedAt"]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "One-to-one or group conversation metadata and participant gate",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "title": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "avatarUrl": { "type": "string", "minLength": 0, "maxLength": 1024 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array", "description": "Bounded 1..50 participant UIDs" },
+        "adminIds": { "type": "array", "description": "Bounded 1..20 admin UIDs" },
+        "archivedBy": { "type": "array", "description": "Bounded 0..50 UIDs who archived" },
+        "lastMessageText": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "lastMessageSenderId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "lastMessageType": { "type": "string", "enum": ["text", "image", "video", "audio", "document", "system"] },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "title", "description", "avatarUrl", "createdBy", "participantIds", "adminIds", "archivedBy", "lastMessageText", "lastMessageSenderId", "lastMessageType", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMemberState": {
+      "title": "ChatMemberState",
+      "description": "Per-user unread count, mute, and read cursor inside a chat",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["owner", "admin", "member"] },
+        "unreadCount": { "type": "number" },
+        "muted": { "type": "boolean" },
+        "lastReadAt": { "type": "string", "format": "date-time" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "chatId", "role", "unreadCount", "muted", "lastReadAt", "joinedAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Persistent message inside a conversation",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "senderAvatar": { "type": "string", "minLength": 0, "maxLength": 1024 },
+        "type": { "type": "string", "enum": ["text", "image", "video", "audio", "document", "system"] },
+        "text": { "type": "string", "minLength": 0, "maxLength": 4000 },
+        "mediaUrl": { "type": "string", "minLength": 0, "maxLength": 2048 },
+        "mediaStoragePath": { "type": "string", "minLength": 0, "maxLength": 512 },
+        "mediaFileName": { "type": "string", "minLength": 0, "maxLength": 255 },
+        "mediaMimeType": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "mediaSizeBytes": { "type": "number" },
+        "replyToMessageId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "replyToSenderName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "replyToPreview": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "forwardedFromName": { "type": "string", "minLength": 0, "maxLength": 60 },
+        "reactions": { "type": "object", "description": "Map of emoji key to bounded UID list" },
+        "deliveredTo": { "type": "array", "description": "Bounded <= 50 UIDs" },
+        "readBy": { "type": "array", "description": "Bounded <= 50 UIDs" },
+        "edited": { "type": "boolean" },
+        "deleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "senderId", "senderName", "senderAvatar", "type", "text", "reactions", "deliveredTo", "readBy", "edited", "deleted", "createdAt", "updatedAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "One-to-one voice/video call session and WebRTC/LiveKit signaling record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "chatId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "callerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "calleeId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "participantIds": { "type": "array", "description": "Exact size 2 [callerId, calleeId]" },
+        "callType": { "type": "string", "enum": ["audio", "video"] },
+        "status": { "type": "string", "enum": ["ringing", "active", "ended", "rejected", "missed"] },
+        "roomName": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "offerSdp": { "type": "string", "minLength": 0, "maxLength": 20000 },
+        "answerSdp": { "type": "string", "minLength": 0, "maxLength": 20000 },
+        "callerIceCandidates": { "type": "array", "description": "Bounded <= 50 JSON ICE strings" },
+        "calleeIceCandidates": { "type": "array", "description": "Bounded <= 50 JSON ICE strings" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "chatId", "callerId", "calleeId", "participantIds", "callType", "status", "roomName", "offerSdp", "answerSdp", "callerIceCandidates", "calleeIceCandidates", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["message", "call", "group_invite", "mention"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "chatId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientId", "senderId", "type", "title", "body", "chatId", "read", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users_public/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public profile records without PII"
+    },
+    "/users_private/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private user settings and email PII isolated to owner"
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Conversation metadata and bounded participant/admin arrays"
+    },
+    "/chats/{chatId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/ChatMemberState" },
+      "description": "Per-member chat state (unread count, muted, lastReadAt)"
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Persistent messages in a conversation"
+    },
+    "/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "One-to-one voice and video call signaling and session state"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "User-scoped notifications"
+    }
+  }
+}

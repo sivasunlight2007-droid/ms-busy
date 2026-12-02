@@ -1,0 +1,83 @@
+name: ms.busy CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, staging]
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_REGION: us-central1
+  AR_REPO: msbusy
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: TypeScript type check
+        run: npm run lint
+
+      - name: Lint Firestore security rules
+        run: npm run lint:rules
+
+      - name: Run unit & integration tests
+        run: npm test
+
+      - name: Production frontend build
+        run: npm run build
+
+      - name: Dependency security audit
+        run: bun audit || true
+
+  build-and-deploy:
+    needs: validate-and-test
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'staging' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Artifact Registry Docker auth
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build & Push Backend and Frontend Images
+        run: |
+          IMAGE_BASE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.AR_REPO }}"
+          TAG="${{ github.sha }}"
+          docker build -f Dockerfile.backend -t "${IMAGE_BASE}/backend:${TAG}" .
+          docker build -f Dockerfile.frontend -t "${IMAGE_BASE}/frontend:${TAG}" .
+          docker push "${IMAGE_BASE}/backend:${TAG}"
+          docker push "${IMAGE_BASE}/frontend:${TAG}"
+
+      - name: Deploy to GKE
+        run: |
+          gcloud container clusters get-credentials "${{ vars.GKE_CLUSTER }}" --region "${{ env.GCP_REGION }}"
+          IMAGE_BASE="${{ env.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ env.AR_REPO }}"
+          TAG="${{ github.sha }}"
+          kubectl set image deployment/msbusy-backend backend="${IMAGE_BASE}/backend:${TAG}" -n msbusy
+          kubectl set image deployment/msbusy-frontend frontend="${IMAGE_BASE}/frontend:${TAG}" -n msbusy
+          kubectl rollout status deployment/msbusy-backend -n msbusy --timeout=180s
+          kubectl rollout status deployment/msbusy-frontend -n msbusy --timeout=180s
